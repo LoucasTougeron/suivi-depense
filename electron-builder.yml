@@ -1,0 +1,25 @@
+appId: fr.suividepenses.app
+productName: Suivi Dépenses
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - '!node_modules/better-sqlite3/{deps,src,binding.gyp}{,/**}'
+asarUnpack:
+  - node_modules/better-sqlite3/**
+win:
+  target: nsis
+  executableName: suivi-depenses
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${name}-${version}-setup.${ext}
+mac:
+  target: dmg
+  category: public.app-category.finance
+linux:
+  target: AppImage
+  category: Finance
+npmRebuild: false
