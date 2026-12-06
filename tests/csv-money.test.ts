@@ -64,8 +64,8 @@ describe('CSV', () => {
     const csv = '﻿Date opération;Libellé;Montant\n02/11/2026;CB Carrefour;-45,20\n28/11/2026;VIR Salaire;2 850,00\n03/11/2026;??;abc\n'
     const r = parseTransactionsCsv(csv)
     expect(r.rows).toEqual([
-      { type: 'expense', amount: 4520, date: '2026-11-02', categoryName: '', note: 'CB Carrefour' },
-      { type: 'income', amount: 285000, date: '2026-11-28', categoryName: '', note: 'VIR Salaire' }
+      { type: 'expense', amount: 4520, date: '2026-11-02', categoryName: '', note: 'CB Carrefour', accountName: '', link: null },
+      { type: 'income', amount: 285000, date: '2026-11-28', categoryName: '', note: 'VIR Salaire', accountName: '', link: null }
     ])
     expect(r.errors).toHaveLength(1)
   })
@@ -86,14 +86,19 @@ describe('CSV', () => {
   it('export puis réimport donne les mêmes données', () => {
     const categories: Category[] = [{ id: 1, name: 'Courses; marché', color: '#000000', icon: 'tag', budget: null, sortOrder: 0 }]
     const txs: Transaction[] = [
-      { id: 1, type: 'expense', amount: 1234, categoryId: 1, date: '2026-11-02', note: 'Note "spéciale"', recurringId: null, createdAt: '' },
-      { id: 2, type: 'income', amount: 200000, categoryId: null, date: '2026-11-28', note: 'Salaire', recurringId: null, createdAt: '' }
+      { id: 1, type: 'expense', amount: 1234, categoryId: 1, date: '2026-11-02', note: 'Note "spéciale"', recurringId: null, createdAt: '', accountId: 3, savingId: null, debtId: null },
+      { id: 2, type: 'income', amount: 200000, categoryId: null, date: '2026-11-28', note: 'Salaire', recurringId: null, createdAt: '', accountId: null, savingId: null, debtId: null },
+      { id: 3, type: 'expense', amount: 20000, categoryId: null, date: '2026-11-29', note: '', recurringId: null, createdAt: '', accountId: null, savingId: 7, debtId: null },
+      { id: 4, type: 'expense', amount: 25800, categoryId: null, date: '2026-11-30', note: '', recurringId: null, createdAt: '', accountId: null, savingId: null, debtId: 9 }
     ]
-    const back = parseTransactionsCsv(transactionsToCsv(txs, categories))
+    const related = { accounts: [{ id: 3, name: 'Carte' }], savings: [{ id: 7, name: 'Livret A' }], debts: [{ id: 9, name: 'Prêt auto' }] }
+    const back = parseTransactionsCsv(transactionsToCsv(txs, categories, related))
     expect(back.errors).toEqual([])
     expect(back.rows).toEqual([
-      { type: 'expense', amount: 1234, date: '2026-11-02', categoryName: 'Courses; marché', note: 'Note "spéciale"' },
-      { type: 'income', amount: 200000, date: '2026-11-28', categoryName: '', note: 'Salaire' }
+      { type: 'expense', amount: 1234, date: '2026-11-02', categoryName: 'Courses; marché', note: 'Note "spéciale"', accountName: 'Carte', link: null },
+      { type: 'income', amount: 200000, date: '2026-11-28', categoryName: '', note: 'Salaire', accountName: '', link: null },
+      { type: 'expense', amount: 20000, date: '2026-11-29', categoryName: '', note: '', accountName: '', link: { kind: 'saving', name: 'Livret A' } },
+      { type: 'expense', amount: 25800, date: '2026-11-30', categoryName: '', note: '', accountName: '', link: { kind: 'debt', name: 'Prêt auto' } }
     ])
   })
 })

@@ -1,4 +1,4 @@
-import type { CategoryInput } from './types'
+import type { AccountInput, AccountKind, CategoryInput } from './types'
 
 /** Palette harmonieuse (teintes ~500, saturation proche) pour les catégories. */
 export const CATEGORY_COLORS = [
@@ -78,3 +78,13 @@ export const CURRENCIES = [
 export function pickColor(used: string[]): string {
   return CATEGORY_COLORS.find((c) => !used.includes(c)) ?? CATEGORY_COLORS[used.length % CATEGORY_COLORS.length]
 }
+
+export const ACCOUNT_KINDS: { value: AccountKind; label: string }[] = [
+  { value: 'checking', label: 'Compte courant' },
+  { value: 'card', label: 'Carte' },
+  { value: 'cash', label: 'Espèces' },
+  { value: 'joint', label: 'Compte joint' },
+  { value: 'other', label: 'Autre' }
+]
+
+export const DEFAULT_ACCOUNT: AccountInput = { name: 'Compte courant', kind: 'checking', color: '#3b82f6' }

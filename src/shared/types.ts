@@ -28,9 +28,22 @@ export interface Transaction {
   note: string
   recurringId: number | null
   createdAt: string
+  /** Compte ou moyen de paiement utilisé. */
+  accountId: number | null
+  /** Renseigné : mouvement d'épargne (dépense = versement, revenu = retrait). */
+  savingId: number | null
+  /** Renseigné : remboursement de crédit. */
+  debtId: number | null
 }
 
-export interface TransactionInput {
+/** Liens facultatifs d'une transaction ou d'une récurrence. */
+export interface Links {
+  accountId?: number | null
+  savingId?: number | null
+  debtId?: number | null
+}
+
+export interface TransactionInput extends Links {
   type: TransactionType
   amount: Cents
   categoryId: number | null
@@ -50,9 +63,12 @@ export interface Recurring {
   /** Dernier mois pour lequel une occurrence a été générée. */
   lastGenerated: MonthKey | null
   active: boolean
+  accountId: number | null
+  savingId: number | null
+  debtId: number | null
 }
 
-export interface RecurringInput {
+export interface RecurringInput extends Links {
   type: TransactionType
   amount: Cents
   categoryId: number | null
@@ -74,6 +90,90 @@ export type ThemePreference = 'system' | 'light' | 'dark'
 export interface Settings {
   currency: string
   theme: ThemePreference
+  /** Revenu mensuel prévu, pour comparer le prévu et le réel. */
+  plannedIncome: Cents | null
+}
+
+export type AccountKind = 'checking' | 'card' | 'cash' | 'joint' | 'other'
+
+/** Compte bancaire ou moyen de paiement. */
+export interface Account {
+  id: number
+  name: string
+  kind: AccountKind
+  color: string
+  sortOrder: number
+}
+
+export interface AccountInput {
+  name: string
+  kind: AccountKind
+  color: string
+}
+
+/** Enveloppe d'épargne (livret, PEA, cagnotte…). */
+export interface Saving {
+  id: number
+  name: string
+  color: string
+  /** Solde avant le premier mouvement saisi dans l'appli. */
+  initialBalance: Cents
+  /** Versement mensuel prévu, ou null. */
+  monthly: Cents | null
+  sortOrder: number
+}
+
+export interface SavingInput {
+  name: string
+  color: string
+  initialBalance: Cents
+  monthly: Cents | null
+}
+
+/** Objectif financier, éventuellement adossé à une épargne. */
+export interface Goal {
+  id: number
+  name: string
+  target: Cents
+  /** Mois visé, ou null si sans échéance. */
+  deadline: MonthKey | null
+  /** Épargne dont le solde sert d'avancement ; sinon `saved` est saisi à la main. */
+  savingId: number | null
+  saved: Cents
+  sortOrder: number
+}
+
+export interface GoalInput {
+  name: string
+  target: Cents
+  deadline: MonthKey | null
+  savingId: number | null
+  saved: Cents
+}
+
+/** Crédit ou dette. */
+export interface Debt {
+  id: number
+  name: string
+  color: string
+  /** Montant emprunté à l'origine. */
+  amount: Cents
+  /** Capital restant dû au début du suivi dans l'appli. */
+  remainingStart: Cents
+  /** Taux annuel en % (ex. 3.9). */
+  rate: number
+  /** Mensualité. */
+  monthlyPayment: Cents
+  sortOrder: number
+}
+
+export interface DebtInput {
+  name: string
+  color: string
+  amount: Cents
+  remainingStart: Cents
+  rate: number
+  monthlyPayment: Cents
 }
 
 export interface TransactionFilter {

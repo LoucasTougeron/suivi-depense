@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { DEFAULT_CATEGORIES } from '@shared/defaults'
+import { DEFAULT_ACCOUNT, DEFAULT_CATEGORIES } from '@shared/defaults'
 
 export type DB = Database.Database
 
@@ -47,6 +47,62 @@ const MIGRATIONS: ((db: DB) => void)[] = [
     `)
     const insert = db.prepare('INSERT INTO categories (name, color, icon, budget, sort_order) VALUES (?, ?, ?, ?, ?)')
     DEFAULT_CATEGORIES.forEach((c, i) => insert.run(c.name, c.color, c.icon, c.budget, i))
+  },
+  // v2 : comptes / moyens de paiement, épargnes, objectifs et crédits.
+  (db) => {
+    db.exec(`
+      CREATE TABLE accounts (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT    NOT NULL,
+        kind        TEXT    NOT NULL DEFAULT 'checking',
+        color       TEXT    NOT NULL,
+        sort_order  INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE savings (
+        id               INTEGER PRIMARY KEY AUTOINCREMENT,
+        name             TEXT    NOT NULL,
+        color            TEXT    NOT NULL,
+        initial_balance  INTEGER NOT NULL DEFAULT 0,
+        monthly          INTEGER,
+        sort_order       INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE goals (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT    NOT NULL,
+        target      INTEGER NOT NULL CHECK (target > 0),
+        deadline    TEXT,
+        saving_id   INTEGER REFERENCES savings(id) ON DELETE SET NULL,
+        saved       INTEGER NOT NULL DEFAULT 0,
+        sort_order  INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE debts (
+        id               INTEGER PRIMARY KEY AUTOINCREMENT,
+        name             TEXT    NOT NULL,
+        color            TEXT    NOT NULL,
+        amount           INTEGER NOT NULL CHECK (amount > 0),
+        remaining_start  INTEGER NOT NULL,
+        rate             REAL    NOT NULL DEFAULT 0,
+        monthly_payment  INTEGER NOT NULL,
+        sort_order       INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- Un mouvement lié à une épargne ou à un crédit disparaît avec lui ; un compte supprimé le laisse sans compte.
+      ALTER TABLE transactions ADD COLUMN account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL;
+      ALTER TABLE transactions ADD COLUMN saving_id  INTEGER REFERENCES savings(id)  ON DELETE CASCADE;
+      ALTER TABLE transactions ADD COLUMN debt_id    INTEGER REFERENCES debts(id)    ON DELETE CASCADE;
+      ALTER TABLE recurring    ADD COLUMN account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL;
+      ALTER TABLE recurring    ADD COLUMN saving_id  INTEGER REFERENCES savings(id)  ON DELETE CASCADE;
+      ALTER TABLE recurring    ADD COLUMN debt_id    INTEGER REFERENCES debts(id)    ON DELETE CASCADE;
+    `)
+    // Les mouvements existants sont rattachés au compte par défaut.
+    const info = db
+      .prepare('INSERT INTO accounts (name, kind, color, sort_order) VALUES (?, ?, ?, 0)')
+      .run(DEFAULT_ACCOUNT.name, DEFAULT_ACCOUNT.kind, DEFAULT_ACCOUNT.color)
+    db.prepare('UPDATE transactions SET account_id = ?').run(info.lastInsertRowid)
+    db.prepare('UPDATE recurring SET account_id = ?').run(info.lastInsertRowid)
   }
 ]
 

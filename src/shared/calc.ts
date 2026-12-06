@@ -1,21 +1,45 @@
 import { addMonths, daysInMonth, monthOf, monthRange } from './dates'
 import type { Category, Cents, MonthKey, Transaction } from './types'
 
+export type Flow = 'income' | 'expense' | 'saving' | 'debt'
+
+/** Nature d'un mouvement : l'épargne et les crédits ne comptent ni en dépenses ni en revenus. */
+export function flowOf(t: Pick<Transaction, 'type'> & { savingId?: number | null; debtId?: number | null }): Flow {
+  if (t.savingId != null) return 'saving'
+  if (t.debtId != null) return 'debt'
+  return t.type
+}
+
 export interface MonthSummary {
   expenses: Cents
   income: Cents
+  /** Épargne nette du mois (versements − retraits). */
+  savings: Cents
+  /** Remboursements de crédits. */
+  debts: Cents
+  /** Ce qu'il reste : revenus − dépenses − crédits − épargne. */
   balance: Cents
 }
 
+const emptySummary = (): MonthSummary => ({ expenses: 0, income: 0, savings: 0, debts: 0, balance: 0 })
+
+function addTo(sum: MonthSummary, t: Transaction): void {
+  const flow = flowOf(t)
+  if (flow === 'expense') sum.expenses += t.amount
+  else if (flow === 'income') sum.income += t.amount
+  else if (flow === 'debt') sum.debts += t.amount
+  else sum.savings += t.type === 'expense' ? t.amount : -t.amount
+}
+
+const close = (s: MonthSummary): void => {
+  s.balance = s.income - s.expenses - s.debts - s.savings
+}
+
 export function summarizeMonth(transactions: Transaction[], month: MonthKey): MonthSummary {
-  let expenses = 0
-  let income = 0
-  for (const t of transactions) {
-    if (monthOf(t.date) !== month) continue
-    if (t.type === 'expense') expenses += t.amount
-    else income += t.amount
-  }
-  return { expenses, income, balance: income - expenses }
+  const sum = emptySummary()
+  for (const t of transactions) if (monthOf(t.date) === month) addTo(sum, t)
+  close(sum)
+  return sum
 }
 
 export interface Comparison {
@@ -36,6 +60,8 @@ export interface MonthComparison {
   previous: MonthSummary
   expenses: Comparison
   income: Comparison
+  savings: Comparison
+  debts: Comparison
   balance: Comparison
 }
 
@@ -47,6 +73,8 @@ export function compareMonths(transactions: Transaction[], month: MonthKey): Mon
     previous,
     expenses: compare(current.expenses, previous.expenses),
     income: compare(current.income, previous.income),
+    savings: compare(current.savings, previous.savings),
+    debts: compare(current.debts, previous.debts),
     balance: compare(current.balance, previous.balance)
   }
 }
@@ -82,7 +110,7 @@ export function expensesByCategory(transactions: Transaction[], month: MonthKey)
   const totals = new Map<number | null, number>()
   let sum = 0
   for (const t of transactions) {
-    if (t.type !== 'expense' || monthOf(t.date) !== month) continue
+    if (flowOf(t) !== 'expense' || monthOf(t.date) !== month) continue
     totals.set(t.categoryId, (totals.get(t.categoryId) ?? 0) + t.amount)
     sum += t.amount
   }
@@ -103,14 +131,12 @@ export interface MonthPoint extends MonthSummary {
 export function monthlyHistory(transactions: Transaction[], end: MonthKey, count = 12): MonthPoint[] {
   const months = monthRange(end, count)
   const index = new Map(months.map((m, i) => [m, i]))
-  const points: MonthPoint[] = months.map((month) => ({ month, expenses: 0, income: 0, balance: 0 }))
+  const points: MonthPoint[] = months.map((month) => ({ month, ...emptySummary() }))
   for (const t of transactions) {
     const i = index.get(monthOf(t.date))
-    if (i === undefined) continue
-    if (t.type === 'expense') points[i].expenses += t.amount
-    else points[i].income += t.amount
+    if (i !== undefined) addTo(points[i], t)
   }
-  for (const p of points) p.balance = p.income - p.expenses
+  points.forEach(close)
   return points
 }
 
@@ -136,7 +162,7 @@ export function cumulativeSpending(
   const prevDaily = new Array<number>(prevDays + 1).fill(0)
 
   for (const t of transactions) {
-    if (t.type !== 'expense') continue
+    if (flowOf(t) !== 'expense') continue
     const m = monthOf(t.date)
     const day = Number(t.date.slice(8, 10))
     if (m === month) curDaily[day] += t.amount

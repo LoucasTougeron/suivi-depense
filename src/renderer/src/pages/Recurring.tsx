@@ -1,25 +1,29 @@
-import { ArrowDownRight, ArrowUpRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Landmark, Pencil, PiggyBank, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { flowOf, type Flow } from '@shared/calc'
 import { currentMonth, todayISO } from '@shared/dates'
 import { centsToInput, parseAmount } from '@shared/money'
 import { nextOccurrence } from '@shared/recurrence'
-import type { Recurring, RecurringInput, TransactionType } from '@shared/types'
+import type { Recurring, RecurringInput } from '@shared/types'
 import { hasErrors, validateRecurring, type ValidationErrors } from '@shared/validation'
 import { CalendarIllustration } from '@/components/Illustrations'
 import { PageHeader } from '@/components/Shell'
 import { Button, Card, ConfirmDialog, EmptyState, Field, IconButton, Input, Modal, Segmented, Select, Toggle, cx } from '@/components/ui'
 import { formatDate } from '@/lib/format'
-import { CategoryIcon, INCOME_STYLE, UNCATEGORIZED } from '@/lib/icons'
+import { CategoryIcon, describeMovement } from '@/lib/icons'
 import { useApp } from '@/lib/store'
 
 export function RecurringPage() {
-  const { recurring, categoryById, money, reload, toast } = useApp()
+  const { recurring, categoryById, savingById, debtById, money, reload, toast } = useApp()
   const [editing, setEditing] = useState<Recurring | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Recurring | null>(null)
 
   const active = recurring.filter((r) => r.active)
-  const monthlyExpenses = active.filter((r) => r.type === 'expense').reduce((s, r) => s + r.amount, 0)
-  const monthlyIncome = active.filter((r) => r.type === 'income').reduce((s, r) => s + r.amount, 0)
+  const sum = (flows: Flow[]): number => active.filter((r) => flows.includes(flowOf(r))).reduce((s, r) => s + (r.type === 'expense' ? r.amount : -r.amount), 0)
+  // Les mensualités de crédit comptent dans les charges fixes ; l'épargne automatique est retirée du reste.
+  const monthlyExpenses = sum(['expense', 'debt'])
+  const monthlyIncome = -sum(['income'])
+  const monthlySavings = sum(['saving'])
   const today = todayISO()
 
   const toggle = async (r: Recurring, value: boolean): Promise<void> => {
@@ -51,8 +55,8 @@ export function RecurringPage() {
             <div className="num mt-1.5 text-2xl font-semibold tracking-tight text-emerald-600 dark:text-emerald-400">{money(monthlyIncome)}</div>
           </Card>
           <Card className="px-6 py-5">
-            <div className="text-[13px] font-medium text-muted">Reste après charges fixes</div>
-            <div className="num mt-1.5 text-2xl font-semibold tracking-tight">{money(monthlyIncome - monthlyExpenses, { signed: true })}</div>
+            <div className="text-[13px] font-medium text-muted">{monthlySavings ? 'Reste après charges et épargne' : 'Reste après charges fixes'}</div>
+            <div className="num mt-1.5 text-2xl font-semibold tracking-tight">{money(monthlyIncome - monthlyExpenses - monthlySavings, { signed: true })}</div>
           </Card>
         </div>
       )}
@@ -72,15 +76,15 @@ export function RecurringPage() {
         ) : (
           <div className="divide-y divide-line">
             {recurring.map((r) => {
-              const category = r.categoryId !== null ? categoryById.get(r.categoryId) : undefined
-              const style = category ?? (r.type === 'income' ? INCOME_STYLE : UNCATEGORIZED)
+              const { style, name } = describeMovement(r, { categoryById, savingById, debtById })
+              const linked = r.savingId !== null || r.debtId !== null
               return (
                 <div key={r.id} className={cx('group flex items-center gap-4 px-5 py-3.5 transition-opacity', !r.active && 'opacity-55')}>
                   <CategoryIcon category={style} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{r.note}</div>
                     <div className="truncate text-xs text-muted">
-                      {style.name} · le {r.dayOfMonth === 1 ? '1er' : r.dayOfMonth} de chaque mois
+                      {name} · le {r.dayOfMonth === 1 ? '1er' : r.dayOfMonth} de chaque mois
                       {r.active ? <> · prochaine le {formatDate(nextOccurrence(r, today))}</> : ' · en pause'}
                     </div>
                   </div>
@@ -92,7 +96,7 @@ export function RecurringPage() {
                       <Trash2 size={14} />
                     </IconButton>
                   </div>
-                  <span className={cx('num w-28 text-right text-sm font-semibold', r.type === 'income' && 'text-emerald-600 dark:text-emerald-400')}>
+                  <span className={cx('num w-28 text-right text-sm font-semibold', r.type === 'income' && !linked && 'text-emerald-600 dark:text-emerald-400')}>
                     {r.type === 'income' ? '+' : '−'}
                     {money(r.amount)}
                   </span>
@@ -127,8 +131,13 @@ export function RecurringPage() {
 }
 
 function RecurringForm({ initial, onDone }: { initial: Recurring | null; onDone: () => void }) {
-  const { categories, reload, toast } = useApp()
-  const [type, setType] = useState<TransactionType>(initial?.type ?? 'expense')
+  const { categories, accounts, savings, debts, reload, toast } = useApp()
+  const [flow, setFlow] = useState<Flow>(initial ? flowOf(initial) : 'expense')
+  const [savingId, setSavingId] = useState<number | null>(initial?.savingId ?? savings[0]?.id ?? null)
+  const [debtId, setDebtId] = useState<number | null>(initial?.debtId ?? debts[0]?.id ?? null)
+  const [accountId, setAccountId] = useState<number | null>(initial ? initial.accountId : (accounts[0]?.id ?? null))
+  // Un retrait d'épargne récurrent existant garde son sens ; les nouveaux sont des versements.
+  const type = flow === 'income' || (flow === 'saving' && initial?.savingId != null && initial.type === 'income') ? 'income' : 'expense'
   const [note, setNote] = useState(initial?.note ?? '')
   const [amount, setAmount] = useState(initial ? centsToInput(initial.amount) : '')
   const [categoryId, setCategoryId] = useState<number | null>(initial ? initial.categoryId : (categories[0]?.id ?? null))
@@ -143,7 +152,10 @@ function RecurringForm({ initial, onDone }: { initial: Recurring | null; onDone:
       type,
       note: note.trim(),
       amount: cents ?? NaN,
-      categoryId,
+      categoryId: flow === 'expense' || flow === 'income' ? categoryId : null,
+      accountId,
+      savingId: flow === 'saving' ? savingId : null,
+      debtId: flow === 'debt' ? debtId : null,
       dayOfMonth: Number(day),
       startMonth,
       active: initial?.active ?? true
@@ -165,41 +177,79 @@ function RecurringForm({ initial, onDone }: { initial: Recurring | null; onDone:
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <Segmented
+      <Segmented<Flow>
         className="w-full"
-        value={type}
-        onChange={(t) => {
-          setType(t)
-          if (!initial) setCategoryId(t === 'income' ? null : (categories[0]?.id ?? null))
+        value={flow}
+        onChange={(f) => {
+          setFlow(f)
+          if (!initial) setCategoryId(f === 'expense' ? (categories[0]?.id ?? null) : null)
         }}
         options={[
           { value: 'expense', label: <><ArrowDownRight size={15} /> Dépense</> },
-          { value: 'income', label: <><ArrowUpRight size={15} /> Revenu</> }
+          { value: 'income', label: <><ArrowUpRight size={15} /> Revenu</> },
+          ...(savings.length ? [{ value: 'saving' as const, label: <><PiggyBank size={15} /> Épargne</> }] : []),
+          ...(debts.length ? [{ value: 'debt' as const, label: <><Landmark size={15} /> Crédit</> }] : [])
         ]}
       />
       <Field label="Nom" error={errors.note}>
-        <Input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder={type === 'expense' ? 'Loyer, Netflix…' : 'Salaire…'} invalid={!!errors.note} />
+        <Input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder={flow === 'expense' ? 'Loyer, Netflix…' : flow === 'income' ? 'Salaire…' : flow === 'saving' ? 'Virement Livret A…' : 'Mensualité prêt…'} invalid={!!errors.note} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Montant" error={errors.amount}>
           <Input inputMode="decimal" className="num" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" invalid={!!errors.amount} />
         </Field>
-        <Field label="Catégorie">
-          <Select value={categoryId ?? ''} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">{type === 'income' ? 'Aucune' : 'Sans catégorie'}</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        {flow === 'saving' ? (
+          <Field label="Épargne">
+            <Select value={savingId ?? ''} onChange={(e) => setSavingId(Number(e.target.value))}>
+              {savings.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : flow === 'debt' ? (
+          <Field label="Crédit">
+            <Select value={debtId ?? ''} onChange={(e) => setDebtId(Number(e.target.value))}>
+              {debts.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : (
+          <Field label="Catégorie">
+            <Select value={categoryId ?? ''} onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : null)}>
+              <option value="">{type === 'income' ? 'Aucune' : 'Sans catégorie'}</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field label="Jour du mois" error={errors.dayOfMonth} hint="Ramené au dernier jour si le mois est plus court">
           <Input type="number" min={1} max={31} value={day} onChange={(e) => setDay(e.target.value)} invalid={!!errors.dayOfMonth} />
         </Field>
         <Field label="À partir de" error={errors.startMonth} hint="Les mois passés seront rattrapés">
           <Input type="month" value={startMonth} onChange={(e) => setStartMonth(e.target.value)} invalid={!!errors.startMonth} />
         </Field>
+        {accounts.length > 0 && (
+          <div className="col-span-2">
+            <Field label="Compte / moyen de paiement">
+              <Select value={accountId ?? ''} onChange={(e) => setAccountId(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">Non précisé</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        )}
       </div>
       <div className="flex justify-end gap-2 pt-2">
         <Button onClick={onDone}>Annuler</Button>

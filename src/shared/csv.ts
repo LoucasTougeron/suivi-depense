@@ -67,6 +67,8 @@ const HEADER_ALIASES: Record<string, string[]> = {
   credit: ['credit', 'revenu', 'entree', 'depot'],
   type: ['type', 'sens', 'nature'],
   category: ['categorie', 'category', 'cat'],
+  account: ['compte', 'account', 'moyendepaiement', 'moyen'],
+  link: ['lien'],
   note: ['note', 'libelle', 'description', 'label', 'memo', 'commentaire', 'intitule', 'libelleoperation', 'detail']
 }
 
@@ -110,6 +112,26 @@ export interface ParsedRow {
   date: ISODate
   categoryName: string
   note: string
+  accountName: string
+  /** Épargne ou crédit auquel le mouvement était rattaché à l'export. */
+  link: { kind: 'saving' | 'debt'; name: string } | null
+}
+
+const LINK_PREFIX = { saving: 'epargne:', debt: 'credit:' } as const
+
+function parseLink(input: string): ParsedRow['link'] {
+  for (const kind of ['saving', 'debt'] as const) {
+    if (input.toLowerCase().startsWith(LINK_PREFIX[kind])) {
+      const name = input.slice(LINK_PREFIX[kind].length).trim()
+      return name ? { kind, name } : null
+    }
+  }
+  return null
+}
+
+interface Named {
+  id: number
+  name: string
 }
 
 export interface CsvParseResult {
@@ -168,7 +190,9 @@ export function parseTransactionsCsv(text: string): CsvParseResult {
       amount: Math.abs(signed),
       date,
       categoryName: get(r, cols.category),
-      note: get(r, cols.note).slice(0, 500)
+      note: get(r, cols.note).slice(0, 500),
+      accountName: get(r, cols.account),
+      link: parseLink(get(r, cols.link))
     })
   })
 
@@ -183,10 +207,23 @@ function escapeCell(value: string, delimiter: string): string {
 }
 
 /** Export compatible Excel FR : séparateur « ; », virgule décimale, BOM UTF-8. */
-export function transactionsToCsv(transactions: Transaction[], categories: Category[]): string {
+export function transactionsToCsv(
+  transactions: Transaction[],
+  categories: Category[],
+  related: { accounts?: Named[]; savings?: Named[]; debts?: Named[] } = {}
+): string {
   const names = new Map(categories.map((c) => [c.id, c.name]))
+  const index = (list: Named[] = []): Map<number, string> => new Map(list.map((x) => [x.id, x.name]))
+  const accounts = index(related.accounts)
+  const savings = index(related.savings)
+  const debts = index(related.debts)
+  const link = (t: Transaction): string => {
+    if (t.savingId != null && savings.has(t.savingId)) return LINK_PREFIX.saving + savings.get(t.savingId)
+    if (t.debtId != null && debts.has(t.debtId)) return LINK_PREFIX.debt + debts.get(t.debtId)
+    return ''
+  }
   const d = ';'
-  const lines = [['date', 'type', 'montant', 'categorie', 'note'].join(d)]
+  const lines = [['date', 'type', 'montant', 'categorie', 'note', 'compte', 'lien'].join(d)]
   const sorted = [...transactions].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
   for (const t of sorted) {
     lines.push(
@@ -195,7 +232,9 @@ export function transactionsToCsv(transactions: Transaction[], categories: Categ
         t.type === 'expense' ? 'depense' : 'revenu',
         (t.amount / 100).toFixed(2).replace('.', ','),
         escapeCell(t.categoryId !== null ? (names.get(t.categoryId) ?? '') : '', d),
-        escapeCell(t.note, d)
+        escapeCell(t.note, d),
+        escapeCell(t.accountId != null ? (accounts.get(t.accountId) ?? '') : '', d),
+        escapeCell(link(t), d)
       ].join(d)
     )
   }

@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronLeft, ChevronRight, LayoutDashboard, Monitor, Moon, Plus, Repeat, Settings, Sun, Target, TrendingUp, Wallet, X } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, CalendarRange, ChevronLeft, ChevronRight, Landmark, LayoutDashboard, Monitor, Moon, PiggyBank, Plus, Repeat, Settings, Sun, Target, TrendingUp, Wallet, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { addMonths, currentMonth } from '@shared/dates'
 import type { ThemePreference } from '@shared/types'
@@ -6,13 +6,37 @@ import { formatMonth } from '@/lib/format'
 import { useApp, type Page } from '@/lib/store'
 import { Button, IconButton, cx } from './ui'
 
-const NAV: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
-  { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
-  { id: 'transactions', label: 'Transactions', icon: ArrowLeftRight },
-  { id: 'budgets', label: 'Budgets', icon: Target },
-  { id: 'recurring', label: 'Récurrentes', icon: Repeat },
-  { id: 'projection', label: 'Projection', icon: TrendingUp },
-  { id: 'settings', label: 'Paramètres', icon: Settings }
+const NAV: { title: string | null; items: { id: Page; label: string; icon: typeof LayoutDashboard }[] }[] = [
+  {
+    title: 'Suivi',
+    items: [
+      { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
+      { id: 'transactions', label: 'Transactions', icon: ArrowLeftRight },
+      { id: 'recurring', label: 'Récurrentes', icon: Repeat }
+    ]
+  },
+  {
+    title: 'Planifier',
+    items: [
+      { id: 'budgets', label: 'Budget', icon: Target },
+      { id: 'annual', label: 'Vue annuelle', icon: CalendarRange }
+    ]
+  },
+  {
+    title: 'Patrimoine',
+    items: [
+      { id: 'savings', label: 'Épargne et objectifs', icon: PiggyBank },
+      { id: 'debts', label: 'Crédits', icon: Landmark },
+      { id: 'projection', label: 'Projection', icon: TrendingUp }
+    ]
+  },
+  {
+    title: null,
+    items: [
+      { id: 'settings', label: 'Paramètres', icon: Settings },
+      { id: 'guide', label: 'Guide', icon: BookOpen }
+    ]
+  }
 ]
 
 const isMac = window.api.window.platform === 'darwin'
@@ -40,21 +64,28 @@ export function Sidebar() {
         </Button>
       </div>
 
-      <nav className="mt-5 flex-1 space-y-0.5 px-3">
-        {NAV.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setPage(id)}
-            aria-current={page === id ? 'page' : undefined}
-            className={cx(
-              'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors',
-              page === id ? 'bg-surface text-ink shadow-soft' : 'text-muted hover:bg-surface-2/70 hover:text-ink'
-            )}
-          >
-            <Icon size={17} className={page === id ? 'text-indigo-500' : ''} />
-            {label}
-          </button>
+      <nav className="mt-4 min-h-0 flex-1 overflow-y-auto px-3 pb-2">
+        {NAV.map((section, i) => (
+          <div key={section.title ?? i} className={cx(i > 0 && 'mt-3', section.title === null && 'border-t border-line pt-3')}>
+            {section.title && <div className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-faint uppercase">{section.title}</div>}
+            <div className="space-y-0.5">
+              {section.items.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setPage(id)}
+                  aria-current={page === id ? 'page' : undefined}
+                  className={cx(
+                    'flex w-full items-center gap-3 rounded-lg px-3 py-[7px] text-[13.5px] font-medium transition-colors',
+                    page === id ? 'bg-surface text-ink shadow-soft' : 'text-muted hover:bg-surface-2/70 hover:text-ink'
+                  )}
+                >
+                  <Icon size={17} className={page === id ? 'text-indigo-500' : ''} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
 

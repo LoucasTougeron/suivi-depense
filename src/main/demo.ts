@@ -21,7 +21,7 @@ const LOISIRS = ['Cinéma', 'Concert', 'Livres', 'Escape game', 'Musée', 'Jeu v
 const SHOPPING = ['Zara', 'Fnac', 'Amazon', 'Decathlon', 'Ikea']
 const SANTE = ['Pharmacie', 'Médecin', 'Dentiste', 'Opticien']
 
-/** Remplace les données par ~12 mois d'exemple réalistes, avec récurrences et budgets. */
+/** Remplace les données par ~12 mois d'exemple réalistes : comptes, récurrences, budgets, épargnes, objectifs et crédit. */
 export function loadDemoData(repo: Repository): void {
   const rand = mulberry32(42)
   const pick = <T>(list: T[]): T => list[Math.floor(rand() * list.length)]
@@ -47,13 +47,32 @@ export function loadDemoData(repo: Repository): void {
 
     const now = currentMonth()
     const start = addMonths(now, -11)
+
+    const main = repo.listAccounts()[0].id
+    const card = repo.createAccount({ name: 'Carte bancaire', kind: 'card', color: '#8b5cf6' }).id
+    const cash = repo.createAccount({ name: 'Espèces', kind: 'cash', color: '#10b981' }).id
+    const joint = repo.createAccount({ name: 'Compte joint', kind: 'joint', color: '#f97316' }).id
+
+    const livret = repo.createSaving({ name: 'Livret A', color: '#10b981', initialBalance: 3200_00, monthly: 200_00 })
+    const holidays = repo.createSaving({ name: 'Cagnotte vacances', color: '#0ea5e9', initialBalance: 350_00, monthly: 100_00 })
+    repo.createGoal({ name: 'Fonds d’urgence', target: 8000_00, deadline: addMonths(now, 14), savingId: livret.id, saved: 0 })
+    repo.createGoal({ name: 'Voyage au Japon', target: 3000_00, deadline: addMonths(now, 7), savingId: holidays.id, saved: 0 })
+    repo.createGoal({ name: 'Nouveau vélo', target: 900_00, deadline: null, savingId: null, saved: 420_00 })
+    const car = repo.createDebt({ name: 'Prêt auto', color: '#f43f5e', amount: 14000_00, remainingStart: 10800_00, rate: 3.9, monthlyPayment: 258_00 })
+    const student = repo.createDebt({ name: 'Prêt étudiant', color: '#f59e0b', amount: 6000_00, remainingStart: 2400_00, rate: 1.2, monthlyPayment: 110_00 })
+    repo.setSettings({ plannedIncome: 3150_00 })
+
     const recurring = [
-      { type: 'income' as const, amount: 2850_00, categoryId: null, note: 'Salaire', dayOfMonth: 28 },
-      { type: 'expense' as const, amount: 950_00, categoryId: id('Logement'), note: 'Loyer', dayOfMonth: 5 },
-      { type: 'expense' as const, amount: 13_49, categoryId: id('Abonnements'), note: 'Netflix', dayOfMonth: 12 },
-      { type: 'expense' as const, amount: 10_99, categoryId: id('Abonnements'), note: 'Spotify', dayOfMonth: 3 },
-      { type: 'expense' as const, amount: 29_99, categoryId: id('Abonnements'), note: 'Box internet', dayOfMonth: 8 },
-      { type: 'expense' as const, amount: 35_00, categoryId: id('Loisirs'), note: 'Salle de sport', dayOfMonth: 1 }
+      { type: 'income' as const, amount: 3150_00, categoryId: null, note: 'Salaire', dayOfMonth: 28, accountId: main },
+      { type: 'expense' as const, amount: 950_00, categoryId: id('Logement'), note: 'Loyer', dayOfMonth: 5, accountId: joint },
+      { type: 'expense' as const, amount: 13_49, categoryId: id('Abonnements'), note: 'Netflix', dayOfMonth: 12, accountId: card },
+      { type: 'expense' as const, amount: 10_99, categoryId: id('Abonnements'), note: 'Spotify', dayOfMonth: 3, accountId: card },
+      { type: 'expense' as const, amount: 29_99, categoryId: id('Abonnements'), note: 'Box internet', dayOfMonth: 8, accountId: joint },
+      { type: 'expense' as const, amount: 35_00, categoryId: id('Loisirs'), note: 'Salle de sport', dayOfMonth: 1, accountId: main },
+      { type: 'expense' as const, amount: 200_00, categoryId: null, note: 'Virement Livret A', dayOfMonth: 2, accountId: main, savingId: livret.id },
+      { type: 'expense' as const, amount: 100_00, categoryId: null, note: 'Cagnotte vacances', dayOfMonth: 2, accountId: main, savingId: holidays.id },
+      { type: 'expense' as const, amount: 258_00, categoryId: null, note: 'Mensualité prêt auto', dayOfMonth: 10, accountId: main, debtId: car.id },
+      { type: 'expense' as const, amount: 110_00, categoryId: null, note: 'Mensualité prêt étudiant', dayOfMonth: 10, accountId: main, debtId: student.id }
     ]
     for (const r of recurring) repo.createRecurring({ ...r, startMonth: start, active: true })
     const today = todayISO()
@@ -64,7 +83,10 @@ export function loadDemoData(repo: Repository): void {
       const add = (category: string, min: number, max: number, notes: string[]): void => {
         const date = occurrenceDate(month, 1 + Math.floor(rand() * days))
         if (date > today) return
-        repo.createTransaction({ type: 'expense', amount: between(min, max), categoryId: id(category), date, note: pick(notes) })
+        // Les petits montants partent plutôt en espèces, le reste à la carte.
+        const amount = between(min, max)
+        const accountId = amount < 20_00 && rand() < 0.5 ? cash : category === 'Logement' ? joint : card
+        repo.createTransaction({ type: 'expense', amount, categoryId: id(category), date, note: pick(notes), accountId })
       }
       const n = (min: number, max: number): number => min + Math.floor(rand() * (max - min + 1))
 
@@ -80,7 +102,7 @@ export function loadDemoData(repo: Repository): void {
       if (rand() < 0.25) {
         const date = occurrenceDate(month, n(10, 20))
         if (date <= today)
-          repo.createTransaction({ type: 'income', amount: between(50, 300), categoryId: null, date, note: 'Remboursement' })
+          repo.createTransaction({ type: 'income', amount: between(50, 300), categoryId: null, date, note: 'Remboursement', accountId: main })
       }
     }
   })

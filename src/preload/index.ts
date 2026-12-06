@@ -33,6 +33,33 @@ const api: Api = {
     remove: (id) => invoke(IPC.recurringRemove, id),
     run: () => invoke(IPC.recurringRun)
   },
+  accounts: {
+    list: () => invoke(IPC.accountsList),
+    create: (input) => invoke(IPC.accountsCreate, input),
+    update: (id, input) => invoke(IPC.accountsUpdate, id, input),
+    remove: (id) => invoke(IPC.accountsRemove, id),
+    usage: (id) => invoke(IPC.accountsUsage, id)
+  },
+  savings: {
+    list: () => invoke(IPC.savingsList),
+    create: (input) => invoke(IPC.savingsCreate, input),
+    update: (id, input) => invoke(IPC.savingsUpdate, id, input),
+    remove: (id) => invoke(IPC.savingsRemove, id),
+    usage: (id) => invoke(IPC.savingsUsage, id)
+  },
+  goals: {
+    list: () => invoke(IPC.goalsList),
+    create: (input) => invoke(IPC.goalsCreate, input),
+    update: (id, input) => invoke(IPC.goalsUpdate, id, input),
+    remove: (id) => invoke(IPC.goalsRemove, id)
+  },
+  debts: {
+    list: () => invoke(IPC.debtsList),
+    create: (input) => invoke(IPC.debtsCreate, input),
+    update: (id, input) => invoke(IPC.debtsUpdate, id, input),
+    remove: (id) => invoke(IPC.debtsRemove, id),
+    usage: (id) => invoke(IPC.debtsUsage, id)
+  },
   settings: {
     get: () => invoke(IPC.settingsGet),
     set: (patch) => invoke(IPC.settingsSet, patch)

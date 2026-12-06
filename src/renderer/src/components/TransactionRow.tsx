@@ -1,15 +1,17 @@
 import { Pencil, Repeat, Trash2 } from 'lucide-react'
 import type { Transaction } from '@shared/types'
 import { formatDate } from '@/lib/format'
-import { CategoryIcon, INCOME_STYLE, UNCATEGORIZED } from '@/lib/icons'
+import { CategoryIcon, describeMovement } from '@/lib/icons'
 import { useApp } from '@/lib/store'
 import { IconButton, cx } from './ui'
 
 export function TransactionRow({ tx, showDate = true, actions = true }: { tx: Transaction; showDate?: boolean; actions?: boolean }) {
-  const { categoryById, money, openForm, deleteTransaction } = useApp()
-  const category = tx.categoryId !== null ? categoryById.get(tx.categoryId) : undefined
-  const style = category ?? (tx.type === 'income' ? INCOME_STYLE : UNCATEGORIZED)
-  const title = tx.note || style.name
+  const { categoryById, savingById, debtById, accountById, accounts, money, openForm, deleteTransaction } = useApp()
+  const { style, name, kind } = describeMovement(tx, { categoryById, savingById, debtById })
+  const title = tx.note || name
+  // Le compte n'est affiché que s'il y a un choix à distinguer.
+  const account = accounts.length > 1 && tx.accountId !== null ? accountById.get(tx.accountId) : undefined
+  const linked = tx.savingId !== null || tx.debtId !== null
 
   return (
     <div
@@ -25,7 +27,8 @@ export function TransactionRow({ tx, showDate = true, actions = true }: { tx: Tr
           {tx.recurringId !== null && <Repeat size={12} className="shrink-0 text-faint" aria-label="Récurrente" />}
         </div>
         <div className="truncate text-xs text-muted">
-          {tx.note ? style.name : tx.type === 'income' ? 'Revenu' : 'Dépense'}
+          {tx.note ? (linked ? `${kind} · ${name}` : name) : kind}
+          {account && <> · {account.name}</>}
           {showDate && <> · {formatDate(tx.date)}</>}
         </div>
       </div>
@@ -39,7 +42,7 @@ export function TransactionRow({ tx, showDate = true, actions = true }: { tx: Tr
           </IconButton>
         </div>
       )}
-      <span className={cx('num w-28 shrink-0 text-right text-sm font-semibold', tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink')}>
+      <span className={cx('num w-28 shrink-0 text-right text-sm font-semibold', tx.type === 'income' && !linked ? 'text-emerald-600 dark:text-emerald-400' : linked ? 'text-muted' : 'text-ink')}>
         {tx.type === 'income' ? '+' : '−'}
         {money(tx.amount)}
       </span>

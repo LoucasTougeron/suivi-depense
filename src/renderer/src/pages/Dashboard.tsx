@@ -15,7 +15,7 @@ import { CategoryIcon } from '@/lib/icons'
 import { useApp } from '@/lib/store'
 
 export function DashboardPage() {
-  const { transactions, categories, month, setMonth, openForm, setPage, money, resolvedTheme, reload, toast } = useApp()
+  const { transactions, categories, savings, debts, month, setMonth, openForm, setPage, money, resolvedTheme, reload, toast } = useApp()
   const c = chartColors(resolvedTheme)
   const prevMonth = addMonths(month, -1)
 
@@ -66,15 +66,31 @@ export function DashboardPage() {
   }
 
   const { comparison } = stats
+  const prev = formatShortMonth(prevMonth)
+  // Épargne et crédits n'apparaissent que s'ils sont utilisés : sans eux, le reste est simplement le solde.
+  const showSavings = savings.length > 0 || comparison.current.savings !== 0 || comparison.previous.savings !== 0
+  const showDebts = debts.length > 0 || comparison.current.debts !== 0 || comparison.previous.debts !== 0
+  const cards = 3 + Number(showSavings) + Number(showDebts)
 
   return (
     <>
       <PageHeader title="Tableau de bord" subtitle={formatMonth(month)} actions={<MonthSwitcher />} />
 
-      <div className="grid grid-cols-3 gap-4">
-        <StatCard label="Dépenses" value={comparison.current.expenses} cmp={comparison.expenses} higherIsGood={false} prevLabel={formatShortMonth(prevMonth)} />
-        <StatCard label="Revenus" value={comparison.current.income} cmp={comparison.income} higherIsGood prevLabel={formatShortMonth(prevMonth)} />
-        <StatCard label="Solde" value={comparison.current.balance} cmp={comparison.balance} higherIsGood signed prevLabel={formatShortMonth(prevMonth)} highlight />
+      <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${cards}, minmax(0, 1fr))` }}>
+        <StatCard label="Dépenses" value={comparison.current.expenses} cmp={comparison.expenses} higherIsGood={false} prevLabel={prev} compact={cards > 3} />
+        <StatCard label="Revenus" value={comparison.current.income} cmp={comparison.income} higherIsGood prevLabel={prev} compact={cards > 3} />
+        {showDebts && <StatCard label="Crédits" value={comparison.current.debts} cmp={comparison.debts} higherIsGood={false} prevLabel={prev} compact />}
+        {showSavings && <StatCard label="Épargne" value={comparison.current.savings} cmp={comparison.savings} higherIsGood prevLabel={prev} compact />}
+        <StatCard
+          label={cards > 3 ? 'Reste' : 'Solde'}
+          value={comparison.current.balance}
+          cmp={comparison.balance}
+          higherIsGood
+          signed
+          prevLabel={prev}
+          highlight
+          compact={cards > 3}
+        />
       </div>
 
       <div className="mt-4 grid grid-cols-12 gap-4">
@@ -184,6 +200,7 @@ function StatCard({
   higherIsGood,
   signed,
   highlight,
+  compact,
   prevLabel
 }: {
   label: string
@@ -192,6 +209,8 @@ function StatCard({
   higherIsGood: boolean
   signed?: boolean
   highlight?: boolean
+  /** Carte plus étroite quand il y en a plus de trois. */
+  compact?: boolean
   prevLabel: string
 }) {
   const { money } = useApp()
@@ -202,12 +221,12 @@ function StatCard({
   const Icon = flat ? Minus : up ? ArrowUpRight : ArrowDownRight
 
   return (
-    <Card className={cx('px-6 py-5', highlight && 'bg-gradient-to-br from-indigo-500/[0.07] to-transparent')}>
+    <Card className={cx(compact ? 'px-5 py-5' : 'px-6 py-5', highlight && 'bg-gradient-to-br from-indigo-500/[0.07] to-transparent')}>
       <div className="text-[13px] font-medium text-muted">{label}</div>
-      <div className={cx('num mt-2 text-[28px] font-semibold tracking-tight', signed && value < 0 && 'text-rose-500')}>
+      <div className={cx('num mt-2 font-semibold tracking-tight', compact ? 'text-[22px]' : 'text-[28px]', signed && value < 0 && 'text-rose-500')}>
         {money(animated, { signed })}
       </div>
-      <div className="mt-3 flex items-center gap-2 text-xs">
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <span
           className={cx(
             'num inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-semibold',

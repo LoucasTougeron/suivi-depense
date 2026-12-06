@@ -27,5 +27,20 @@ export const formatShortMonth = (month: MonthKey): string => shortMonthFmt.forma
 /** « Jeudi 26 novembre » */
 export const formatDayHeading = (iso: ISODate): string => capitalize(dayFmt.format(toDate(iso)))
 
+/** « 2 ans 3 mois », « 8 mois », « 1 an » */
+export function formatDuration(months: number): string {
+  const years = Math.floor(months / 12)
+  const rest = months % 12
+  const parts: string[] = []
+  if (years) parts.push(`${years} an${years > 1 ? 's' : ''}`)
+  if (rest || !years) parts.push(`${rest} mois`)
+  return parts.join(' ')
+}
+
+const wholeFmt = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
+
+/** Montant arrondi à l'unité, sans devise, pour les tableaux denses (« 1 234 »). */
+export const formatWhole = (cents: number): string => wholeFmt.format(Math.round(cents / 100))
+
 /** « 26 nov. 2026 » */
 export const formatDate = (iso: ISODate): string => dateFmt.format(toDate(iso))

@@ -20,7 +20,10 @@ const tx = (date: string, amount: number, type: 'expense' | 'income' = 'expense'
   date,
   note: '',
   recurringId: null,
-  createdAt: ''
+  createdAt: '',
+  accountId: null,
+  savingId: null,
+  debtId: null
 })
 
 describe('dates', () => {
@@ -57,12 +60,12 @@ describe('totaux mensuels', () => {
   ]
 
   it('somme dépenses, revenus et solde du mois uniquement', () => {
-    expect(summarizeMonth(data, '2026-11')).toEqual({ expenses: 11500, income: 210000, balance: 198500 })
-    expect(summarizeMonth(data, '2026-10')).toEqual({ expenses: 7500, income: 200000, balance: 192500 })
+    expect(summarizeMonth(data, '2026-11')).toEqual({ expenses: 11500, income: 210000, savings: 0, debts: 0, balance: 198500 })
+    expect(summarizeMonth(data, '2026-10')).toEqual({ expenses: 7500, income: 200000, savings: 0, debts: 0, balance: 192500 })
   })
 
   it('renvoie des zéros pour un mois vide', () => {
-    expect(summarizeMonth(data, '2026-05')).toEqual({ expenses: 0, income: 0, balance: 0 })
+    expect(summarizeMonth(data, '2026-05')).toEqual({ expenses: 0, income: 0, savings: 0, debts: 0, balance: 0 })
   })
 
   it('compare au mois précédent en valeur et en %', () => {
@@ -91,7 +94,7 @@ describe('totaux mensuels', () => {
     const h = monthlyHistory(data, '2026-11', 12)
     expect(h).toHaveLength(12)
     expect(h[0].month).toBe('2025-12')
-    expect(h[11]).toEqual({ month: '2026-11', expenses: 11500, income: 210000, balance: 198500 })
+    expect(h[11]).toEqual({ month: '2026-11', expenses: 11500, income: 210000, savings: 0, debts: 0, balance: 198500 })
     // 2025-11 est hors fenêtre
     expect(h.reduce((s, p) => s + p.expenses, 0)).toBe(19000)
   })

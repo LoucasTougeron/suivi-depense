@@ -41,7 +41,10 @@ export function generateOccurrences(rec: Recurring, today: ISODate): GeneratedOc
       amount: rec.amount,
       categoryId: rec.categoryId,
       date: occurrenceDate(month, rec.dayOfMonth),
-      note: rec.note
+      note: rec.note,
+      accountId: rec.accountId ?? null,
+      savingId: rec.savingId ?? null,
+      debtId: rec.debtId ?? null
     }
   }))
 }

@@ -12,6 +12,9 @@ const rec = (patch: Partial<Recurring> = {}): Recurring => ({
   startMonth: '2026-09',
   lastGenerated: null,
   active: true,
+  accountId: null,
+  savingId: null,
+  debtId: null,
   ...patch
 })
 

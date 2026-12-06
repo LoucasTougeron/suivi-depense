@@ -1,5 +1,6 @@
 import { Download, Plus, Search, Upload, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { flowOf } from '@shared/calc'
 import { monthOf } from '@shared/dates'
 import type { Transaction } from '@shared/types'
 import { ListIllustration } from '@/components/Illustrations'
@@ -10,12 +11,13 @@ import { formatDayHeading, formatMonth } from '@/lib/format'
 import { useApp } from '@/lib/store'
 
 type Sort = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc' | 'category'
-type Kind = 'all' | 'expense' | 'income'
+type Kind = 'all' | 'expense' | 'income' | 'saving' | 'debt'
 
 const normalize = (s: string): string => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 export function TransactionsPage() {
-  const { transactions, categories, categoryById, month, money, openForm, reload, toast } = useApp()
+  const { transactions, categories, categoryById, accounts, savings, savingById, debts, debtById, month, money, openForm, reload, toast } = useApp()
+  const [account, setAccount] = useState<string>('all')
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('all')
   const [kind, setKind] = useState<Kind>('all')
@@ -26,11 +28,14 @@ export function TransactionsPage() {
     const q = normalize(query.trim())
     const list = transactions.filter((t) => {
       if (scope === 'month' && monthOf(t.date) !== month) return false
-      if (kind !== 'all' && t.type !== kind) return false
+      if (kind !== 'all' && flowOf(t) !== kind) return false
+      if (account === 'none' && t.accountId !== null) return false
+      if (account !== 'all' && account !== 'none' && t.accountId !== Number(account)) return false
       if (category === 'none' && t.categoryId !== null) return false
       if (category !== 'all' && category !== 'none' && t.categoryId !== Number(category)) return false
       if (q) {
-        const catName = t.categoryId !== null ? (categoryById.get(t.categoryId)?.name ?? '') : ''
+        const catName =
+          t.savingId !== null ? (savingById.get(t.savingId)?.name ?? '') : t.debtId !== null ? (debtById.get(t.debtId)?.name ?? '') : t.categoryId !== null ? (categoryById.get(t.categoryId)?.name ?? '') : ''
         const amount = (t.amount / 100).toFixed(2).replace('.', ',')
         if (!normalize(`${t.note} ${catName} ${amount}`).includes(q)) return false
       }
@@ -45,13 +50,15 @@ export function TransactionsPage() {
       category: (a, b) => catName(a).localeCompare(catName(b), 'fr') || b.date.localeCompare(a.date)
     }
     return list.sort(sorters[sort])
-  }, [transactions, scope, month, kind, category, query, sort, categoryById])
+  }, [transactions, scope, month, kind, category, account, query, sort, categoryById, savingById, debtById])
 
   const totals = useMemo(() => {
-    let expenses = 0
-    let income = 0
-    for (const t of filtered) t.type === 'expense' ? (expenses += t.amount) : (income += t.amount)
-    return { expenses, income }
+    const sums = { expense: 0, income: 0, saving: 0, debt: 0 }
+    for (const t of filtered) {
+      const flow = flowOf(t)
+      sums[flow] += flow === 'saving' && t.type === 'income' ? -t.amount : t.amount
+    }
+    return { expenses: sums.expense, income: sums.income, savings: sums.saving, debts: sums.debt }
   }, [filtered])
 
   // Regroupement par jour quand on trie par date.
@@ -62,7 +69,7 @@ export function TransactionsPage() {
     return [...map.entries()].map(([date, items]) => ({ key: date, label: formatDayHeading(date), items }))
   }, [filtered, sort])
 
-  const filtersActive = query !== '' || category !== 'all' || kind !== 'all'
+  const filtersActive = query !== '' || category !== 'all' || kind !== 'all' || account !== 'all'
 
   const importCsv = async (): Promise<void> => {
     try {
@@ -116,7 +123,7 @@ export function TransactionsPage() {
             </button>
           )}
         </div>
-        <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-48" aria-label="Catégorie">
+        <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-44" aria-label="Catégorie">
           <option value="all">Toutes catégories</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
@@ -125,7 +132,18 @@ export function TransactionsPage() {
           ))}
           <option value="none">Sans catégorie</option>
         </Select>
-        <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="w-48" aria-label="Tri">
+        {accounts.length > 1 && (
+          <Select value={account} onChange={(e) => setAccount(e.target.value)} className="w-44" aria-label="Compte">
+            <option value="all">Tous les comptes</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+            <option value="none">Non précisé</option>
+          </Select>
+        )}
+        <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="w-44" aria-label="Tri">
           <option value="date-desc">Plus récentes</option>
           <option value="date-asc">Plus anciennes</option>
           <option value="amount-desc">Montant décroissant</option>
@@ -142,7 +160,9 @@ export function TransactionsPage() {
             options={[
               { value: 'all', label: 'Tout' },
               { value: 'expense', label: 'Dépenses' },
-              { value: 'income', label: 'Revenus' }
+              { value: 'income', label: 'Revenus' },
+              ...(savings.length ? [{ value: 'saving' as const, label: 'Épargne' }] : []),
+              ...(debts.length ? [{ value: 'debt' as const, label: 'Crédits' }] : [])
             ]}
           />
           <Segmented<'month' | 'all'>
@@ -170,6 +190,7 @@ export function TransactionsPage() {
                     setQuery('')
                     setCategory('all')
                     setKind('all')
+                    setAccount('all')
                   }}
                 >
                   Réinitialiser les filtres
@@ -204,6 +225,16 @@ export function TransactionsPage() {
                 <span>
                   Revenus <span className="font-semibold text-emerald-600 dark:text-emerald-400">{money(totals.income)}</span>
                 </span>
+                {totals.savings !== 0 && (
+                  <span>
+                    Épargne <span className="font-semibold text-ink">{money(totals.savings)}</span>
+                  </span>
+                )}
+                {totals.debts !== 0 && (
+                  <span>
+                    Crédits <span className="font-semibold text-ink">{money(totals.debts)}</span>
+                  </span>
+                )}
               </span>
             </div>
           </>

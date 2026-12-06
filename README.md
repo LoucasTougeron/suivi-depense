@@ -2,6 +2,8 @@
 
 Application de bureau pour suivre ses dépenses mensuelles. Hors-ligne, sans compte ni serveur : les données restent dans un fichier SQLite sur votre ordinateur.
 
+Au-delà des dépenses : budget prévu / réel, vue annuelle, comptes et moyens de paiement, épargne et objectifs, crédits (capital restant, taux d'endettement, méthodes boule de neige et avalanche). Un guide est intégré à l'appli.
+
 Electron · Vite · React · TypeScript · Tailwind CSS · Recharts · better-sqlite3
 
 ## Installation
@@ -45,10 +47,11 @@ Le chemin exact s'affiche dans **Paramètres → Données**. Pour sauvegarder : 
 L'import accepte l'export de l'appli et la plupart des relevés bancaires :
 
 - séparateur `;`, `,` ou tabulation (détecté automatiquement), UTF-8 ou Windows-1252 ;
-- colonnes reconnues : `date`, `montant` (ou `débit` / `crédit`), `catégorie`, `note` / `libellé`, `type` ;
+- colonnes reconnues : `date`, `montant` (ou `débit` / `crédit`), `catégorie`, `note` / `libellé`, `type`, `compte`, `lien` ;
 - dates `JJ/MM/AAAA` ou `AAAA-MM-JJ`, montants `1 234,56` ou `1234.56` ;
 - sans colonne `type`, un montant négatif est une dépense et un montant positif un revenu ;
-- les catégories inconnues sont créées automatiquement.
+- les catégories et les comptes inconnus sont créés automatiquement ;
+- la colonne `lien` de l'export (`epargne:Livret A`, `credit:Prêt auto`) rattache le mouvement à l'épargne ou au crédit du même nom, s'il existe déjà. L'export ne contient que les transactions : épargnes, objectifs et crédits eux-mêmes se sauvegardent en copiant le fichier SQLite.
 
 ## Architecture
 

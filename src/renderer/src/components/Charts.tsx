@@ -5,7 +5,7 @@ import { formatPercent } from '@shared/money'
 import type { Cents } from '@shared/types'
 import { chartColors } from '@/lib/hooks'
 import { formatMonth, formatShortMonth } from '@/lib/format'
-import { UNCATEGORIZED } from '@/lib/icons'
+import { DEBT_COLOR, SAVING_COLOR, UNCATEGORIZED } from '@/lib/icons'
 import { useApp } from '@/lib/store'
 import { cx } from './ui'
 
@@ -213,6 +213,77 @@ export function CumulativeChart({ data, monthLabel, prevLabel }: { data: Cumulat
           connectNulls={false}
           animationDuration={800}
         />
+      </AreaChart>
+    </ResponsiveContainer>
+  )
+}
+
+/** Année mois par mois : revenus d'un côté, dépenses + crédits + épargne empilés de l'autre. */
+export function YearBars({ data, onSelect, showSavings, showDebts }: { data: MonthPoint[]; onSelect: (m: string) => void; showSavings: boolean; showDebts: boolean }) {
+  const { money, resolvedTheme } = useApp()
+  const c = chartColors(resolvedTheme)
+  const pick = (d: unknown): void => onSelect((d as MonthPoint).month)
+  // Un mois où l'on a retiré plus qu'épargné n'a pas de barre d'épargne (le détail reste dans l'infobulle).
+  const rows = data.map((p) => ({ ...p, saved: Math.max(0, p.savings) }))
+  return (
+    <ResponsiveContainer width="100%" height={260}>
+      <BarChart data={rows} barGap={3} barCategoryGap="24%" margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid vertical={false} stroke={c.grid} />
+        <XAxis dataKey="month" tickFormatter={formatShortMonth} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: c.axis }} />
+        <YAxis tickFormatter={(v: number) => money(v, { compact: true })} tickLine={false} axisLine={false} width={64} tick={{ fontSize: 11, fill: c.axis }} />
+        <Tooltip
+          cursor={{ fill: c.cursor, radius: 8 }}
+          content={({ active, payload }) => {
+            if (!active || !payload?.length) return null
+            const p = payload[0].payload as MonthPoint
+            return (
+              <TooltipBox
+                title={formatMonth(p.month)}
+                rows={[
+                  { color: c.income, label: 'Revenus', value: money(p.income) },
+                  { color: c.expense, label: 'Dépenses', value: money(p.expenses) },
+                  ...(showDebts ? [{ color: DEBT_COLOR, label: 'Crédits', value: money(p.debts) }] : []),
+                  ...(showSavings ? [{ color: SAVING_COLOR, label: 'Épargne', value: money(p.savings, { signed: true }) }] : []),
+                  { color: 'transparent', label: 'Reste', value: money(p.balance, { signed: true }) }
+                ]}
+              />
+            )
+          }}
+        />
+        <Bar dataKey="income" name="Revenus" fill={c.income} radius={[4, 4, 0, 0]} maxBarSize={16} animationDuration={700} onClick={pick} className="cursor-pointer" />
+        <Bar dataKey="expenses" name="Dépenses" stackId="out" fill={c.expense} stroke={c.surface} strokeWidth={1} maxBarSize={16} animationDuration={700} onClick={pick} className="cursor-pointer" />
+        {showDebts && <Bar dataKey="debts" name="Crédits" stackId="out" fill={DEBT_COLOR} stroke={c.surface} strokeWidth={1} maxBarSize={16} animationDuration={700} onClick={pick} className="cursor-pointer" />}
+        {showSavings && <Bar dataKey="saved" name="Épargne" stackId="out" fill={SAVING_COLOR} stroke={c.surface} strokeWidth={1} maxBarSize={16} animationDuration={700} onClick={pick} className="cursor-pointer" />}
+      </BarChart>
+    </ResponsiveContainer>
+  )
+}
+
+/** Évolution du solde total de l'épargne, fin de mois par fin de mois. */
+export function SavingsArea({ data }: { data: { month: string; total: Cents }[] }) {
+  const { money, resolvedTheme } = useApp()
+  const c = chartColors(resolvedTheme)
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+        <defs>
+          <linearGradient id="savings-total" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={SAVING_COLOR} stopOpacity={0.25} />
+            <stop offset="100%" stopColor={SAVING_COLOR} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid vertical={false} stroke={c.grid} />
+        <XAxis dataKey="month" tickFormatter={formatShortMonth} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: c.axis }} />
+        <YAxis tickFormatter={(v: number) => money(v, { compact: true })} tickLine={false} axisLine={false} width={64} tick={{ fontSize: 11, fill: c.axis }} />
+        <Tooltip
+          cursor={{ stroke: c.axis, strokeWidth: 1, strokeDasharray: '3 3' }}
+          content={({ active, payload }) => {
+            if (!active || !payload?.length) return null
+            const p = payload[0].payload as { month: string; total: Cents }
+            return <TooltipBox title={formatMonth(p.month)} rows={[{ color: SAVING_COLOR, label: 'Épargne totale', value: money(p.total) }]} />
+          }}
+        />
+        <Area type="monotone" dataKey="total" stroke={SAVING_COLOR} strokeWidth={2} fill="url(#savings-total)" dot={false} activeDot={{ r: 4, strokeWidth: 2, stroke: c.surface }} animationDuration={800} />
       </AreaChart>
     </ResponsiveContainer>
   )

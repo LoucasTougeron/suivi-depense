@@ -269,6 +269,47 @@ export function EmptyState({
   )
 }
 
+/** Pastilles de couleur à choisir (palette des catégories). */
+export function ColorPicker({ value, onChange, colors }: { value: string; onChange: (c: string) => void; colors: string[] }) {
+  return (
+    <div>
+      <span className="mb-2 block text-[13px] font-medium text-muted">Couleur</span>
+      <div className="flex flex-wrap gap-2">
+        {colors.map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-label={`Couleur ${c}`}
+            aria-pressed={value === c}
+            onClick={() => onChange(c)}
+            className={cx('h-7 w-7 rounded-full transition-transform hover:scale-110', value === c && 'ring-2 ring-offset-2 ring-offset-[var(--surface)]')}
+            style={{ backgroundColor: c, ['--tw-ring-color' as string]: c }}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Tuile chiffrée : libellé, valeur, précision facultative. */
+export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: ReactNode; tone?: 'good' | 'bad' }) {
+  return (
+    <Card className="px-6 py-5">
+      <div className="text-[13px] font-medium text-muted">{label}</div>
+      <div
+        className={cx(
+          'num mt-1.5 text-2xl font-semibold tracking-tight',
+          tone === 'good' && 'text-emerald-600 dark:text-emerald-400',
+          tone === 'bad' && 'text-rose-500'
+        )}
+      >
+        {value}
+      </div>
+      {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
+    </Card>
+  )
+}
+
 export function Spinner() {
   return <div className="h-5 w-5 animate-spin rounded-full border-2 border-indigo-500 border-t-transparent" />
 }

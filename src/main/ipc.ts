@@ -42,6 +42,29 @@ export function registerIpc(repo: Repository, dbPath: string): void {
   handle(IPC.recurringRemove, (id: number) => repo.removeRecurring(id))
   handle(IPC.recurringRun, () => repo.generateRecurring())
 
+  handle(IPC.accountsList, () => repo.listAccounts())
+  handle(IPC.accountsCreate, (input: Parameters<Repository['createAccount']>[0]) => repo.createAccount(input))
+  handle(IPC.accountsUpdate, (id: number, input: Parameters<Repository['updateAccount']>[1]) => repo.updateAccount(id, input))
+  handle(IPC.accountsRemove, (id: number) => repo.removeAccount(id))
+  handle(IPC.accountsUsage, (id: number) => repo.accountUsage(id))
+
+  handle(IPC.savingsList, () => repo.listSavings())
+  handle(IPC.savingsCreate, (input: Parameters<Repository['createSaving']>[0]) => repo.createSaving(input))
+  handle(IPC.savingsUpdate, (id: number, input: Parameters<Repository['updateSaving']>[1]) => repo.updateSaving(id, input))
+  handle(IPC.savingsRemove, (id: number) => repo.removeSaving(id))
+  handle(IPC.savingsUsage, (id: number) => repo.savingUsage(id))
+
+  handle(IPC.goalsList, () => repo.listGoals())
+  handle(IPC.goalsCreate, (input: Parameters<Repository['createGoal']>[0]) => repo.createGoal(input))
+  handle(IPC.goalsUpdate, (id: number, input: Parameters<Repository['updateGoal']>[1]) => repo.updateGoal(id, input))
+  handle(IPC.goalsRemove, (id: number) => repo.removeGoal(id))
+
+  handle(IPC.debtsList, () => repo.listDebts())
+  handle(IPC.debtsCreate, (input: Parameters<Repository['createDebt']>[0]) => repo.createDebt(input))
+  handle(IPC.debtsUpdate, (id: number, input: Parameters<Repository['updateDebt']>[1]) => repo.updateDebt(id, input))
+  handle(IPC.debtsRemove, (id: number) => repo.removeDebt(id))
+  handle(IPC.debtsUsage, (id: number) => repo.debtUsage(id))
+
   handle(IPC.settingsGet, () => repo.getSettings())
   handle(IPC.settingsSet, (patch: Partial<Settings>) => {
     const settings = repo.setSettings(patch)
@@ -58,7 +81,8 @@ export function registerIpc(repo: Repository, dbPath: string): void {
     }
     const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
     if (result.canceled || !result.filePath) return null
-    await writeFile(result.filePath, transactionsToCsv(repo.listTransactions(), repo.listCategories()), 'utf8')
+    const names = { accounts: repo.listAccounts(), savings: repo.listSavings(), debts: repo.listDebts() }
+    await writeFile(result.filePath, transactionsToCsv(repo.listTransactions(), repo.listCategories(), names), 'utf8')
     return result.filePath
   })
 
@@ -81,14 +105,23 @@ export function registerIpc(repo: Repository, dbPath: string): void {
     let createdCategories = 0
     repo.transaction(() => {
       const fallback = repo.listCategories().find((c) => c.name === 'Autre') ?? null
+      const byName = <T extends { id: number; name: string }>(list: T[], name: string): number | null =>
+        list.find((x) => x.name.toLowerCase() === name.toLowerCase())?.id ?? null
+      const savings = repo.listSavings()
+      const debts = repo.listDebts()
       for (const row of parsed.rows) {
+        // Un lien vers une épargne ou un crédit n'est repris que si celui-ci existe déjà sous le même nom.
+        const savingId = row.link?.kind === 'saving' ? byName(savings, row.link.name) : null
+        const debtId = row.link?.kind === 'debt' && row.type === 'expense' ? byName(debts, row.link.name) : null
+        const accountId = row.accountName ? repo.findOrCreateAccount(row.accountName).id : null
         let categoryId: number | null = null
-        if (row.categoryName) {
+        if (savingId !== null || debtId !== null) categoryId = null
+        else if (row.categoryName) {
           const { category, created } = repo.findOrCreateCategory(row.categoryName)
           categoryId = category.id
           if (created) createdCategories++
         } else if (row.type === 'expense') categoryId = fallback?.id ?? null
-        repo.createTransaction({ type: row.type, amount: row.amount, categoryId, date: row.date, note: row.note })
+        repo.createTransaction({ type: row.type, amount: row.amount, categoryId, date: row.date, note: row.note, accountId, savingId, debtId })
       }
     })
     return {
