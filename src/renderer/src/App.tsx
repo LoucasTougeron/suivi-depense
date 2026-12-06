@@ -5,6 +5,7 @@ import { Spinner } from './components/ui'
 import { useApp } from './lib/store'
 import { BudgetsPage } from './pages/Budgets'
 import { DashboardPage } from './pages/Dashboard'
+import { ProjectionPage } from './pages/Projection'
 import { RecurringPage } from './pages/Recurring'
 import { SettingsPage } from './pages/Settings'
 import { TransactionsPage } from './pages/Transactions'
@@ -14,6 +15,7 @@ const PAGES = {
   transactions: TransactionsPage,
   budgets: BudgetsPage,
   recurring: RecurringPage,
+  projection: ProjectionPage,
   settings: SettingsPage
 }
 

@@ -3,7 +3,7 @@ import { currentMonth } from '@shared/dates'
 import { formatMoney } from '@shared/money'
 import type { Category, Cents, MonthKey, Recurring, Settings, Transaction, TransactionType } from '@shared/types'
 
-export type Page = 'dashboard' | 'transactions' | 'budgets' | 'recurring' | 'settings'
+export type Page = 'dashboard' | 'transactions' | 'budgets' | 'recurring' | 'projection' | 'settings'
 
 export interface Toast {
   id: number

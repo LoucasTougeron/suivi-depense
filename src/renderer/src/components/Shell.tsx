@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ChevronLeft, ChevronRight, LayoutDashboard, Monitor, Moon, Plus, Repeat, Settings, Sun, Target, Wallet, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronLeft, ChevronRight, LayoutDashboard, Monitor, Moon, Plus, Repeat, Settings, Sun, Target, TrendingUp, Wallet, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { addMonths, currentMonth } from '@shared/dates'
 import type { ThemePreference } from '@shared/types'
@@ -11,6 +11,7 @@ const NAV: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'transactions', label: 'Transactions', icon: ArrowLeftRight },
   { id: 'budgets', label: 'Budgets', icon: Target },
   { id: 'recurring', label: 'Récurrentes', icon: Repeat },
+  { id: 'projection', label: 'Projection', icon: TrendingUp },
   { id: 'settings', label: 'Paramètres', icon: Settings }
 ]
 
