@@ -6,15 +6,23 @@ Au-delà des dépenses : budget prévu / réel, vue annuelle, comptes et moyens 
 
 Electron · Vite · React · TypeScript · Tailwind CSS · Recharts · better-sqlite3
 
-## Installation
+## Installer l'application
 
-Prérequis : Node.js 22 ou plus récent.
+Pas besoin de Node.js ni de compiler quoi que ce soit : téléchargez l'installeur de la dernière version sur la page **[Releases](https://github.com/LoucasTougeron/suivi-depense/releases/latest)**.
+
+- **Windows** : `suivi-depenses-x.y.z-setup.exe`. L'installeur n'est pas signé : si Windows affiche « Windows a protégé votre ordinateur », cliquez sur **Informations complémentaires → Exécuter quand même**.
+- **macOS** : le fichier `.dmg`. L'appli n'est pas signée : au premier lancement, clic droit sur l'appli → **Ouvrir**.
+- **Linux** : le fichier `.AppImage`, à rendre exécutable (`chmod +x`) puis lancer.
+
+## Développement
+
+Les sections suivantes ne concernent que ceux qui veulent modifier le code.
+
+Prérequis : **Node.js 22.12 ou plus récent** (`node -v` pour vérifier). Avec une version plus ancienne, `npm install` échoue.
 
 ```bash
 npm install
 ```
-
-## Développement
 
 ```bash
 npm run dev        # lance l'appli avec rechargement à chaud
@@ -31,6 +39,17 @@ npm run dist:linux  # Linux (AppImage)
 ```
 
 Les fichiers sont créés dans `release/`.
+
+## Publier une version
+
+Mettre à jour `version` dans `package.json`, puis pousser un tag :
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+La GitHub Action [release.yml](.github/workflows/release.yml) compile les installeurs Windows, macOS et Linux et les attache à une Release.
 
 ## Où sont mes données ?
 
